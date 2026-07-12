@@ -226,6 +226,19 @@ builder.Services.AddSwaggerGen(c =>
 // ── Build ─────────────────────────────────────────────────────────────────────
 var app = builder.Build();
 
+// ── 自動套用 Migration ────────────────────────────────────
+// Railway 上的 MSSQL 是全新空庫，且環境內沒有 dotnet-ef 可以手動跑遷移，
+// 開機時自動套用。IsRelational() 防呆：InMemory provider（Testing 環境的
+// 測試替身）呼叫 Migrate() 會直接拋例外，讓 testhost 崩潰。
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<DigitalVaultStoreDbContext>();
+    if (db.Database.IsRelational())
+    {
+        db.Database.Migrate();
+    }
+}
+
 // ── 反向代理標頭 ──────────────────────────────────────────
 // Railway 在容器前面做 TLS termination，容器本身收到的是 http。
 // 沒有這段，UseHttpsRedirection 會誤判成 http 再導向、造成無限重導；
