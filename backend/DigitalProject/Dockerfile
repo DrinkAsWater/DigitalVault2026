@@ -1,3 +1,4 @@
+# Railway build context root = backend/DigitalProject（見 Settings → Root Directory）
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
