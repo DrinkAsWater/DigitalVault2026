@@ -2,12 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import * as signalR from "@microsoft/signalr";
 import { useUI } from "../context/UIContext";
 
-// 生產環境前後端在不同網域，不能用相對路徑；本機開發沒設 VITE_API_URL 時
-// 沿用 Vite dev proxy（見 vite.config.js 的 /hubs 轉發）走相對路徑。
-const API_URL = import.meta.env.VITE_API_URL;
-const HUB_URL = API_URL
-  ? `${API_URL.replace(/\/api\/?$/, "")}/hubs/admin-notification`
-  : "/hubs/admin-notification";
+const HUB_URL = "/hubs/admin-notification";
 
 export const useAdminNotification = () => {
   const [notifications, setNotifications] = useState([]);
