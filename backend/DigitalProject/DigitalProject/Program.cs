@@ -24,6 +24,7 @@ using DigitalProject.Services.User;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -31,6 +32,14 @@ using System.Text;
 using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ── Railway/容器部署：綁定平台指定的 PORT ──────────────────────────────
+// Railway 透過 PORT 環境變數指定容器要監聽的埠，Kestrel 預設不會讀這個變數
+var railwayPort = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrEmpty(railwayPort))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{railwayPort}");
+}
 
 // ── Database ──────────────────────────────────────────────────────────────────
 builder.Services.AddDbContext<DigitalVaultStoreDbContext>(options =>
@@ -216,6 +225,19 @@ builder.Services.AddSwaggerGen(c =>
 
 // ── Build ─────────────────────────────────────────────────────────────────────
 var app = builder.Build();
+
+// ── 反向代理標頭 ──────────────────────────────────────────
+// Railway 在容器前面做 TLS termination，容器本身收到的是 http。
+// 沒有這段，UseHttpsRedirection 會誤判成 http 再導向、造成無限重導；
+// Secure Cookie 判斷也會失準。KnownNetworks/KnownProxies 清空是因為
+// Railway 的邊緣代理 IP 不固定，無法預先列白名單。
+var forwardedHeaderOptions = new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+};
+forwardedHeaderOptions.KnownNetworks.Clear();
+forwardedHeaderOptions.KnownProxies.Clear();
+app.UseForwardedHeaders(forwardedHeaderOptions);
 
 // GlobalExceptionMiddleware 最外層，捕捉所有未處理例外
 app.UseMiddleware<GlobalExceptionMiddleware>();
