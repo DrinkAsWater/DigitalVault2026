@@ -38,4 +38,23 @@ jobs:
         run: dotnet build backend/DigitalProject/DigitalProject.sln --no-restore --configuration Release
 
       - name: Test
-        run: dotnet test backend/DigitalProject/DigitalProject.sln --no-build --configuration Release --verbosity normal
+        run: >
+          dotnet test backend/DigitalProject/DigitalProject.sln
+          --no-build --configuration Release --verbosity normal
+          --logger "console;verbosity=detailed"
+          --logger "trx;LogFileName=test-results.trx"
+          --results-directory ${{ github.workspace }}/TestResults
+          --diag:${{ github.workspace }}/diag.log
+          --blame-hang-timeout 5m
+          --blame-crash
+
+      - name: Upload test diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-diagnostics
+          path: |
+            ${{ github.workspace }}/diag*.log
+            ${{ github.workspace }}/TestResults/**
+          if-no-files-found: warn
+          retention-days: 7
