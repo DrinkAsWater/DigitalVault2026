@@ -1,6 +1,7 @@
 ﻿using DigitalProject.Data;
 using DigitalProject.Hubs;
 using DigitalProject.Interface;
+using DigitalProject.Interface.Admin;
 using DigitalProject.Interface.Auth;
 using DigitalProject.Interface.Category;
 using DigitalProject.Interface.Orders;
@@ -17,6 +18,7 @@ using DigitalProject.Repositories.Reviews;
 using DigitalProject.Repositories.Role;
 using DigitalProject.Security;
 using DigitalProject.Services;
+using DigitalProject.Services.Admin;
 using DigitalProject.Services.Payment;
 using DigitalProject.Services.Prouduct;
 using DigitalProject.Services.Reviews;
@@ -54,6 +56,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPaymentServie, PaymentService>();
+builder.Services.AddScoped<IAdminStatsService, AdminStatsService>();
 
 // ── SignalR ───────────────────────────────────────────────
 builder.Services.AddSignalR();
