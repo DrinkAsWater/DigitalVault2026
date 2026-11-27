@@ -1,5 +1,4 @@
 ﻿// Controllers/ReviewController.cs
-using DigitalProject.Exceptions;
 using DigitalProject.Interface.Reviews;
 using DigitalProject.Request;
 using Microsoft.AspNetCore.Authorization;
@@ -41,7 +40,7 @@ namespace DigitalProject.Controllers
         [HttpGet("my")]
         public async Task<IActionResult> GetMyReviews()
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             var reviews = await _reviewService.GetByUserIdAsync(userId);
             return Ok(reviews);
         }
@@ -52,8 +51,6 @@ namespace DigitalProject.Controllers
         public async Task<IActionResult> GetById(Guid id)
         {
             var review = await _reviewService.GetByIdAsync(id);
-            if (review == null)
-                throw new AppException("評論不存在", 404);
             return Ok(review);
         }
 
@@ -61,7 +58,7 @@ namespace DigitalProject.Controllers
         [HttpPost]
         public async Task<IActionResult> Create([FromBody] CreateReviewRequest request)
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             var review = await _reviewService.CreateAsync(userId, request);
             return Ok(review);
         }
@@ -70,7 +67,7 @@ namespace DigitalProject.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> Update(Guid id, [FromBody] UpdateReviewRequest request)
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             await _reviewService.UpdateAsync(userId, id, request);
             return Ok(new { message = "評論已更新" });
         }
@@ -79,7 +76,7 @@ namespace DigitalProject.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> Delete(Guid id)
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             await _reviewService.DeleteAsync(userId, id);
             return Ok(new { message = "評論已刪除" });
         }

@@ -50,7 +50,7 @@ namespace DigitalProject.Services.Prouduct
 
         }
 
-        public async Task<ProductResponse?> GetByIdAsync(Guid id)
+        public async Task<ProductResponse> GetByIdAsync(Guid id)
         {
             var cacheKey = $"product:{id}";
 
@@ -59,9 +59,10 @@ namespace DigitalProject.Services.Prouduct
                 return cached;
 
             var result = await _productRepository.GetByIdAsync(id);
-            if (result != null)
-                await _cacheService.SetAsync(cacheKey, result, TimeSpan.FromMinutes(5));
+            if (result == null)
+                throw new AppException("商品不存在", 404);
 
+            await _cacheService.SetAsync(cacheKey, result, TimeSpan.FromMinutes(5));
             return result;
         }
 
@@ -71,16 +72,10 @@ namespace DigitalProject.Services.Prouduct
         public async Task<IEnumerable<ProductResponse>> GetAllAdminAsync()
         {
             // 後台查所有商品（含未發布）
-            var query = new ProductQueryRequest();  // 空查詢條件
-            var allProducts = await _productRepository.GetAllAsync(query);
-
-            // 但 GetAllAsync 固定過濾 IsPublished
-            // 所以後台要用 GetByIdAdminAsync 的概念
-            // 直接用 Repository 的後台方法
             return await _productRepository.GetAllAdminAsync();
         }
 
-        public async Task<ProductResponse?> GetByIdAdminAsync(Guid id)
+        public async Task<ProductResponse> GetByIdAdminAsync(Guid id)
         {
             var product = await _productRepository.GetByIdAdminAsync(id);
             if (product == null)

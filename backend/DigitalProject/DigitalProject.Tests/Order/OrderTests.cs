@@ -202,6 +202,33 @@ namespace DigitalProject.Tests.Order
             var response = await otherClient.GetAsync($"/api/order/{checkout!.OrderId}");
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         }
+
+        [Fact]
+        public async Task GetOrderById_NotExist_Returns404()
+        {
+            var response = await _client.GetAsync($"/api/order/{Guid.NewGuid()}");
+            response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        }
+
+        [Fact]
+        public async Task Download_WithoutLogin_Returns401()
+        {
+            var anonClient = _factory.CreateClient();
+
+            var response = await anonClient.GetAsync($"/api/order/{Guid.NewGuid()}/download");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
+
+        [Fact]
+        public async Task CancelOrder_WithoutLogin_Returns401()
+        {
+            var anonClient = _factory.CreateClient();
+
+            var response = await anonClient.PutAsJsonAsync($"/api/order/{Guid.NewGuid()}/cancel", new { });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
     }
 
     // ── 本地 DTO，只給測試用 ──────────────────────────────────

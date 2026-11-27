@@ -24,7 +24,7 @@ namespace DigitalProject.Controllers
         public async Task<IActionResult> UpdateDisplayName(
             [FromBody] UpdateDisplayNameRequest request)
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             await _userService.UpdateDisplayNameAsync(userId, request);
             return Ok(new { message = "顯示名稱更新成功" });
         }
@@ -34,7 +34,7 @@ namespace DigitalProject.Controllers
         public async Task<IActionResult> UpdatePassword(
             [FromBody] UpdatePasswordRequest request)
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             await _userService.UpdatePasswordAsync(userId, request);
             return Ok(new { message = "密碼修改成功" });
         }
@@ -43,7 +43,7 @@ namespace DigitalProject.Controllers
         [HttpGet("purchases")]
         public async Task<IActionResult> GetPurchases()
         {
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             var purchases = await _userService.GetPurchasesAsync(userId);
             return Ok(purchases);
         }
@@ -55,7 +55,7 @@ namespace DigitalProject.Controllers
             if (file == null || file.Length == 0)
                 throw new AppException("請選擇圖片檔案", 400);
 
-            var userId = GetUserId()!.Value;
+            var userId = CurrentUserId;
             var avatarUrl = await _userService.UploadAvatarAsync(userId, file);
             return Ok(new { avatarUrl });
         }

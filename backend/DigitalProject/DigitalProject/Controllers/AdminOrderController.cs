@@ -31,7 +31,6 @@ namespace DigitalProject.Controllers
         public async Task<IActionResult> GetById(Guid id)
         {
             var order = await _orderService.GetByIdAdminAsync(id);
-            if (order == null) return NotFound();
             return Ok(order);
         }
 

@@ -8,11 +8,11 @@ namespace DigitalProject.Interface.Prouduct
     {
         // 前台
         Task<PagedResponse<ProductResponse>> GetAllAsync(ProductQueryRequest query);
-        Task<ProductResponse?> GetByIdAsync(Guid id);
+        Task<ProductResponse> GetByIdAsync(Guid id);         // 404 由 Service 丟
 
         // 後台
         Task<IEnumerable<ProductResponse>> GetAllAdminAsync();
-        Task<ProductResponse?> GetByIdAdminAsync(Guid id);
+        Task<ProductResponse> GetByIdAdminAsync(Guid id);    // 404 由 Service 丟
         Task<ProductResponse> CreateAsync(CreateProductRequest request);
         Task UpdateAsync(Guid id, UpdateProductRequest request);
         Task PublishAsync(Guid id);    // ← 新增

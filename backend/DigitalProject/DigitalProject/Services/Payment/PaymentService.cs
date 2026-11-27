@@ -79,16 +79,10 @@ namespace DigitalProject.Services.Payment
             decimal totalAmount)
         {
             // 1. 驗證信用卡
-            if (string.IsNullOrEmpty(request.CardNumber) ||
-                string.IsNullOrEmpty(request.CardHolder) ||
-                string.IsNullOrEmpty(request.ExpiryDate) ||
-                string.IsNullOrEmpty(request.Cvv))
-                throw new AppException("請填寫完整信用卡資訊");
-
-            ValidateCreditCardCheckout(request);
+            ValidateCard(request.CardNumber, request.CardHolder, request.ExpiryDate, request.Cvv);
 
             // 2. 模擬付款（0000 結尾 → 失敗）
-            var isSuccess = !request.CardNumber.Replace(" ", "").EndsWith("0000");
+            var isSuccess = !request.CardNumber!.Replace(" ", "").EndsWith("0000");
             if (!isSuccess)
                 throw new AppException("信用卡付款失敗，請確認卡片資訊", 402);
 
@@ -113,7 +107,7 @@ namespace DigitalProject.Services.Payment
             await _orderRepository.UpdateStatusAsync(order.Id, OrderStatus.Paid);
 
             //推播通知給後台管理員
-            await _hubContext.Clients.Group("Admin")
+            await _hubContext.Clients.Group(AdminNotificationHub.AdminGroup)
                 .SendAsync("NewOrder", new OrderNotificationResponse
                 {
                     OrderId = order.Id,
@@ -159,7 +153,7 @@ namespace DigitalProject.Services.Payment
             };
             await _paymentRepository.CreateAsync(payment);
 
-            await _hubContext.Clients.Group("Admins")
+            await _hubContext.Clients.Group(AdminNotificationHub.AdminGroup)
            .SendAsync("NewOrder", new OrderNotificationResponse
            {
                OrderId = order.Id,
@@ -217,15 +211,9 @@ namespace DigitalProject.Services.Payment
         private async Task<PaymentResponse> ProcessCreditCardAsync(
             PaymentRequest request, Order order)
         {
-            if (string.IsNullOrEmpty(request.CardNumber) ||
-                string.IsNullOrEmpty(request.CardHolder) ||
-                string.IsNullOrEmpty(request.ExpiryDate) ||
-                string.IsNullOrEmpty(request.Cvv))
-                throw new AppException("請填寫完整信用卡資訊");
+            ValidateCard(request.CardNumber, request.CardHolder, request.ExpiryDate, request.Cvv);
 
-            ValidateCreditCard(request);
-
-            var isSuccess = !request.CardNumber.Replace(" ", "").EndsWith("0000");
+            var isSuccess = !request.CardNumber!.Replace(" ", "").EndsWith("0000");
 
             var payment = new Models.Payment
             {
@@ -269,12 +257,14 @@ namespace DigitalProject.Services.Payment
         }
 
         // ── 超商繳費確認 ──
-        public async Task<PaymentResponse> ConfirmCVSPaymentAsync(Guid paymentId)
+        public async Task<PaymentResponse> ConfirmCVSPaymentAsync(Guid userId, Guid paymentId)
         {
             var payment = await _paymentRepository.GetByIdAsync(paymentId);
 
             if (payment == null)
                 throw new AppException("付款記錄不存在", 404);
+            if (payment.Order == null || payment.Order.UserId != userId)
+                throw new AppException("無權限操作此付款", 403);
             if (payment.Provider != PaymentProvider.CVS)
                 throw new AppException("此付款不是超商繳費");
             if (payment.Status != PaymentStatus.Pending)
@@ -293,8 +283,14 @@ namespace DigitalProject.Services.Payment
         }
 
         // ── 取得訂單付款紀錄 ──
-        public async Task<List<PaymentResponse>> GetByOrderIdAsync(Guid orderId)
+        public async Task<List<PaymentResponse>> GetByOrderIdAsync(Guid userId, Guid orderId)
         {
+            var order = await _orderRepository.GetByIdAsync(orderId);
+            if (order == null)
+                throw new AppException("訂單不存在", 404);
+            if (order.UserId != userId)
+                throw new AppException("無權限查看此訂單", 403);
+
             var payments = await _paymentRepository.GetByOrderIdAsync(orderId);
             return payments.Select(p =>
                 MapToResponse(p, p.Order?.OrderNo ?? string.Empty)).ToList();
@@ -304,14 +300,7 @@ namespace DigitalProject.Services.Payment
         public async Task<PagedResponse<PaymentResponse>> GetAllAsync(PagedRequest request)
         {
             var paged = await _paymentRepository.GetAllPagedAsync(request);
-            return new PagedResponse<PaymentResponse>
-            {
-                Data = paged.Data.Select(p =>
-                    MapToResponse(p, p.Order?.OrderNo ?? string.Empty)).ToList(),
-                Total = paged.Total,
-                Page = paged.Page,
-                PageSize = paged.PageSize
-            };
+            return paged.Map(p => MapToResponse(p, p.Order?.OrderNo ?? string.Empty));
         }
 
         // ── 作廢付款（管理員）──
@@ -333,41 +322,24 @@ namespace DigitalProject.Services.Payment
             return MapToResponse(payment, payment.Order?.OrderNo ?? string.Empty);
         }
 
-        // ── 信用卡格式驗證（舊 PayAsync 用）──
-        private static void ValidateCreditCard(PaymentRequest request)
+        // ── 信用卡格式驗證（Checkout 與舊 PayAsync 共用）──
+        public static void ValidateCard(
+            string? cardNumber, string? cardHolder, string? expiryDate, string? cvv)
         {
-            var cardNumber = request.CardNumber!.Replace(" ", "");
-            if (cardNumber.Length != 16 || !cardNumber.All(char.IsDigit))
+            if (string.IsNullOrEmpty(cardNumber) ||
+                string.IsNullOrEmpty(cardHolder) ||
+                string.IsNullOrEmpty(expiryDate) ||
+                string.IsNullOrEmpty(cvv))
+                throw new AppException("請填寫完整信用卡資訊");
+
+            var digits = cardNumber.Replace(" ", "");
+            if (digits.Length != 16 || !digits.All(char.IsDigit))
                 throw new AppException("信用卡卡號格式錯誤，需為 16 位數字");
 
-            if (request.Cvv!.Length < 3 || request.Cvv.Length > 4
-                || !request.Cvv.All(char.IsDigit))
+            if (cvv.Length < 3 || cvv.Length > 4 || !cvv.All(char.IsDigit))
                 throw new AppException("CVV 格式錯誤");
 
-            var parts = request.ExpiryDate!.Split('/');
-            if (parts.Length != 2
-                || !int.TryParse(parts[0], out var month)
-                || !int.TryParse(parts[1], out var year)
-                || month < 1 || month > 12)
-                throw new AppException("到期日格式錯誤，請使用 MM/YY");
-
-            var expiry = new DateTime(2000 + year, month, 1).AddMonths(1);
-            if (expiry < DateTime.UtcNow)
-                throw new AppException("信用卡已過期");
-        }
-
-        // ── 信用卡格式驗證（新 CheckoutAsync 用）──
-        private static void ValidateCreditCardCheckout(CheckoutRequest request)
-        {
-            var cardNumber = request.CardNumber!.Replace(" ", "");
-            if (cardNumber.Length != 16 || !cardNumber.All(char.IsDigit))
-                throw new AppException("信用卡卡號格式錯誤，需為 16 位數字");
-
-            if (request.Cvv!.Length < 3 || request.Cvv.Length > 4
-                || !request.Cvv.All(char.IsDigit))
-                throw new AppException("CVV 格式錯誤");
-
-            var parts = request.ExpiryDate!.Split('/');
+            var parts = expiryDate.Split('/');
             if (parts.Length != 2
                 || !int.TryParse(parts[0], out var month)
                 || !int.TryParse(parts[1], out var year)

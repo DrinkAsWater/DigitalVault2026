@@ -198,5 +198,61 @@ namespace DigitalProject.Tests.Payment
 
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         }
+
+        // ── 權限：只能看自己的付款紀錄 ──────────────────────────
+
+        [Fact]
+        public async Task GetPaymentsByOrder_NotOwner_Returns403()
+        {
+            var checkoutResponse = await _client.PostAsJsonAsync("/api/payment/checkout", new
+            {
+                productIds = new[] { "00000000-0000-0000-0000-000000000040" },
+                provider = 3
+            });
+            var checkout = await checkoutResponse.Content.ReadFromJsonAsync<CheckoutResponseDto>();
+
+            var otherClient = _factory.CreateClientWithCookies();
+            await otherClient.PostAsJsonAsync("/api/auth/register", new
+            {
+                email = "payment-other@test.com",
+                password = "Test1234",
+                displayName = "付款其他用戶"
+            });
+            await otherClient.PostAsJsonAsync("/api/auth/login", new
+            {
+                email = "payment-other@test.com",
+                password = "Test1234"
+            });
+
+            var response = await otherClient.GetAsync($"/api/payment/order/{checkout!.OrderId}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+
+        [Fact]
+        public async Task GetPaymentsByOrder_Owner_ReturnsOk()
+        {
+            var checkoutResponse = await _client.PostAsJsonAsync("/api/payment/checkout", new
+            {
+                productIds = new[] { "00000000-0000-0000-0000-000000000040" },
+                provider = 3
+            });
+            var checkout = await checkoutResponse.Content.ReadFromJsonAsync<CheckoutResponseDto>();
+
+            var response = await _client.GetAsync($"/api/payment/order/{checkout!.OrderId}");
+
+            response.StatusCode.Should().Be(HttpStatusCode.OK);
+        }
+
+        [Fact]
+        public async Task ConfirmCVS_WithoutLogin_Returns401()
+        {
+            var anonClient = _factory.CreateClient();
+
+            var response = await anonClient.PutAsJsonAsync(
+                $"/api/payment/{Guid.NewGuid()}/cvs-confirm", new { });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        }
     }
 }

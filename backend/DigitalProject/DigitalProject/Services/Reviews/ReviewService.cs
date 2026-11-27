@@ -29,10 +29,12 @@ namespace DigitalProject.Services.Reviews
             return reviews.Select(MapToResponse).ToList();
         }
 
-        public async Task<ReviewResponse?> GetByIdAsync(Guid id)
+        public async Task<ReviewResponse> GetByIdAsync(Guid id)
         {
             var review = await _reviewRepository.GetByIdAsync(id);
-            return review == null ? null : MapToResponse(review);
+            if (review == null)
+                throw new AppException("評論不存在", 404);
+            return MapToResponse(review);
         }
 
         public async Task<ReviewStatsResponse> GetStatsAsync(Guid productId)
@@ -140,13 +142,7 @@ namespace DigitalProject.Services.Reviews
         public async Task<PagedResponse<ReviewResponse>> GetAllAsync(PagedRequest request)
         {
             var paged = await _reviewRepository.GetAllPagedAsync(request);
-            return new PagedResponse<ReviewResponse>
-            {
-                Data = paged.Data.Select(MapToResponse).ToList(),
-                Total = paged.Total,
-                Page = paged.Page,
-                PageSize = paged.PageSize
-            };
+            return paged.Map(MapToResponse);
         }
     }
 }

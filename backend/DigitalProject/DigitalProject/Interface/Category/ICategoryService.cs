@@ -11,7 +11,7 @@ namespace DigitalProject.Interface
 
         // 後台
         Task<IEnumerable<CategoryResponse>> GetAllAdminAsync();
-        Task<CategoryResponse?> GetByIdAsync(Guid id);
+        Task<CategoryResponse> GetByIdAsync(Guid id);   // 404 由 Service 丟
         Task<CategoryResponse> CreateAsync(CreateCategoryRequest request);
         Task UpdateAsync(Guid id, UpdateCategoryRequest request);
         Task DeleteAsync(Guid id);

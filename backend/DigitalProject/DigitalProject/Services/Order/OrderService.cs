@@ -51,26 +51,21 @@ namespace DigitalProject.Services
             var orders = await _orderRepository.GetByUserIdAsync(userId);
 
             return orders
-                .Where(o =>
-                    o.Status == OrderStatus.Paid ||
-                    o.Status == OrderStatus.Completed ||
-                    (o.Status == OrderStatus.Pending &&
-                     o.Payments.Any(p =>
-                         p.Provider == PaymentProvider.CVS &&
-                         p.IsVoid == false &&
-                         p.Status == PaymentStatus.Pending))
-                )
+                .Where(OrderQueries.IsEffectiveFunc)
                 .Select(MapToResponse)
                 .ToList();
         }
-        
 
-
-
-        public async Task<OrderResponse?> GetOrderByIdAsync(Guid id)
+        // 前台查單一訂單：不存在 404、不是本人 403
+        public async Task<OrderResponse> GetOrderByIdAsync(Guid userId, Guid id)
         {
             var order = await _orderRepository.GetByIdAsync(id);
-            return order == null ? null : MapToResponse(order);
+            if (order == null)
+                throw new AppException("訂單不存在", 404);
+            if (order.UserId != userId)
+                throw new AppException("無權限查看此訂單", 403);
+
+            return MapToResponse(order);
         }
         //取消訂單
         public async Task<bool> CancelOrderAsync(Guid userId, Guid orderId)
@@ -132,10 +127,12 @@ namespace DigitalProject.Services
         }
 
         // 後台查單一訂單
-        public async Task<OrderResponse?> GetByIdAdminAsync(Guid id)
+        public async Task<OrderResponse> GetByIdAdminAsync(Guid id)
         {
             var order = await _orderRepository.GetByIdAdminAsync(id);
-            return order == null ? null : MapToResponse(order);
+            if (order == null)
+                throw new AppException("訂單不存在", 404);
+            return MapToResponse(order);
         }
 
         // 後台更新訂單狀態
@@ -174,25 +171,13 @@ namespace DigitalProject.Services
         public async Task<PagedResponse<OrderResponse>> GetUserOrdersAsync(Guid userId, PagedRequest request)
         {
             var paged = await _orderRepository.GetUserOrdersPagedAsync(userId, request);
-            return new PagedResponse<OrderResponse>
-            {
-                Data = paged.Data.Select(MapToResponse).ToList(),
-                Total = paged.Total,
-                Page = paged.Page,
-                PageSize = paged.PageSize
-            };
+            return paged.Map(MapToResponse);
         }
 
         public async Task<PagedResponse<OrderResponse>> GetAllAdminAsync(PagedRequest request)
         {
             var paged = await _orderRepository.GetAllAdminPagedAsync(request);
-            return new PagedResponse<OrderResponse>
-            {
-                Data = paged.Data.Select(MapToResponse).ToList(),
-                Total = paged.Total,
-                Page = paged.Page,
-                PageSize = paged.PageSize
-            };
+            return paged.Map(MapToResponse);
         }
     }
 }

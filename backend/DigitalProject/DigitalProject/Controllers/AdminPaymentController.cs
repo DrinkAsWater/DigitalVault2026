@@ -28,12 +28,10 @@ namespace DigitalProject.Controllers
 
         // PUT /api/admin/payment/{id}/void
         [HttpPut("{id}/void")]
-        [Authorize(Policy = "CanManagePayment")]
         public async Task<IActionResult> Void(
             Guid id, [FromBody] VoidPaymentRequest request)
         {
-            var adminUserId = GetUserId()!.Value;
-            var result = await _paymentService.VoidAsync(adminUserId, id, request.Reason);
+            var result = await _paymentService.VoidAsync(CurrentUserId, id, request.Reason);
             return Ok(result);
         }
     }
